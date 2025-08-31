@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Assignment Tracker</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --muted: #9aa4b2;
+      --text: #e8ecf1;
+      --accent: #5aa9ff;
+      --ok: #35c759;
+      --warn: #ff9f0a;
+      --bad: #ff453a;
+      --border: #2a2f3a;
+      --chip: #222733;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif; }
+    header { padding: 24px 16px 8px; }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    .sub { color: var(--muted); font-size: 13px; }
+
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px 40px; }
+    .grid { display: grid; gap: 12px; }
+    @media (min-width: 860px) { .grid { grid-template-columns: 1.1fr 2fr; } }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .card h2 { margin: 0 0 10px; font-size: 16px; }
+
+    label { display: block; font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
+    input[type="text"], input[type="date"], select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); background: #12151c; color: var(--text); border-radius: 10px;
+    }
+    textarea { resize: vertical; min-height: 60px; }
+
+    .row { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+    .row > *[data-c="6"]{ grid-column: span 6; }
+    .row > *[data-c="4"]{ grid-column: span 4; }
+    .row > *[data-c="3"]{ grid-column: span 3; }
+    .row > *[data-c="2"]{ grid-column: span 2; }
+    .row > *[data-c="8"]{ grid-column: span 8; }
+    @media (max-width: 700px){ .row > * { grid-column: 1 / -1 !important; } }
+
+    .btn {
+      appearance: none; border: 1px solid var(--border); background: #161a22; color: var(--text);
+      padding: 10px 14px; border-radius: 10px; cursor: pointer; font-weight: 600;
+    }
+    .btn.primary { background: var(--accent); border-color: #3e78b6; color: #071422; }
+    .btn.ghost { background: transparent; }
+    .btn.danger { background: transparent; border-color: #3a2325; color: #ffb3b3; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .toolbar .grow { flex: 1 1 auto; }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { background: var(--chip); border: 1px solid var(--border); padding: 4px 8px; border-radius: 999px; font-size: 12px; color: var(--muted); }
+
+    .list { display: grid; gap: 8px; }
+    .item {
+      display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center;
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: #131722;
+    }
+    .item.overdue:not(.done) { border-color: #3a2222; box-shadow: inset 0 0 0 1px #3a2222; }
+    .item.done { opacity: .7; }
+    .title { font-weight: 650; }
+    .meta { color: var(--muted); font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .k { color: var(--muted); }
+
+    .status-ok { color: var(--ok); font-weight: 600; }
+    .status-warn { color: var(--warn); font-weight: 600; }
+    .status-bad { color: var(--bad); font-weight: 600; }
+
+    .progress { height: 8px; border-radius: 999px; background: #1a2030; border: 1px solid var(--border); overflow: hidden; }
+    .bar { height: 100%; background: var(--ok); width: 0%; }
+
+    .muted { color: var(--muted); }
+    .right { text-align: right; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    .table { width: 100%; border-collapse: collapse; }
+    .table th, .table td { padding: 8px 6px; border-bottom: 1px dashed var(--border); font-size: 13px; }
+    .table th { text-align: left; color: var(--muted); font-weight: 600; }
+    .actions { display: flex; gap: 6px; }
+
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Assignment Tracker</h1>
+      <div class="sub">Local, offline, fast. Data is stored in your browser.</div>
+    </div>
+  </header>
+
+    <div class="wrap grid" role="main">
+      <!-- Create / Edit -->
+      <section class="card" aria-labelledby="form-title">
+        <h2 id="form-title">Add / Edit</h2>
+        <form id="form" autocomplete="on">
+          <div class="row">
+            <div data-c="8">
+              <label for="title">Assignment</label>
+              <input id="title" name="title" type="text" required maxlength="120" placeholder="Problem Set 2: Derivatives" />
+            </div>
+            <div data-c="4">
+              <label for="course">Course</label>
+              <input id="course" name="course" type="text" required maxlength="40" placeholder="MATH 265" list="courses" />
+              <datalist id="courses"></datalist>
+            </div>
+            <div data-c="4">
+              <label for="due">Due date</label>
+              <input id="due" name="due" type="date" required />
+            </div>
+            <div data-c="4">
+              <label for="priority">Priority</label>
+              <select id="priority" name="priority">
+                <option value="2">High</option>
+                <option value="1" selected>Medium</option>
+                <option value="0">Low</option>
+              </select>
+            </div>
+            <div data-c="4">
+              <label for="status">Status</label>
+              <select id="status" name="status">
+                <option value="todo" selected>Not started</option>
+                <option value="doing">In progress</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+            <div data-c="12">
+              <label for="notes">Notes</label>
+              <textarea id="notes" name="notes" placeholder="Scope, links, submission portal, rubric, group members"></textarea>
+            </div>
+          </div>
+          <div class="toolbar" style="margin-top:10px">
+            <button class="btn primary" id="saveBtn" type="submit">Save</button>
+            <button class="btn ghost" id="resetBtn" type="button">Reset</button>
+            <span class="grow"></span>
+            <button class="btn danger" id="deleteBtn" type="button" title="Delete selected item" disabled>Delete</button>
+          </div>
+          <div class="hint">Enter to save. Selecting an item loads it for editing.</div>
+          <div id="live" class="sr" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <!-- List / Controls -->
+      <section class="card" aria-labelledby="list-title">
+        <h2 id="list-title">Assignments</h2>
+
+        <div class="toolbar" style="margin-bottom:10px">
+          <input class="grow" id="q" type="text" placeholder="Search title, course, notes" />
+          <select id="filterCourse" title="Filter by course">
+            <option value="">All courses</option>
+          </select>
+          <select id="filterStatus" title="Filter by status">
+            <option value="">All</option>
+            <option value="todo">Not started</option>
+            <option value="doing">In progress</option>
+            <option value="done">Done</option>
+          </select>
+          <select id="sort" title="Sort">
+            <option value="dueAsc">Due ↑</option>
+            <option value="dueDesc">Due ↓</option>
+            <option value="prioDesc">Priority ↓</option>
+            <option value="courseAsc">Course ↑</option>
+            <option value="titleAsc">Title ↑</option>
+          </select>
+        </div>
+
+        <div class="progress" title="Completion">
+          <div class="bar" id="progressBar"></div>
+        </div>
+        <div class="chips" style="margin:10px 0">
+          <span class="chip" id="countAll">All: 0</span>
+          <span class="chip" id="countTodo">Not started: 0</span>
+          <span class="chip" id="countDoing">In progress: 0</span>
+          <span class="chip" id="countDone">Done: 0</span>
+          <span class="chip" id="countOverdue">Overdue: 0</span>
+        </div>
+
+        <div class="list" id="list" role="list"></div>
+
+        <div class="toolbar" style="margin-top:12px">
+          <button class="btn" id="clearDoneBtn" type="button">Clear done</button>
+          <button class="btn" id="seedBtn" type="button" title="Populate demo data">Seed demo</button>
+          <span class="grow"></span>
+          <input type="file" id="importFile" accept="application/json" hidden />
+          <button class="btn ghost" id="exportBtn" type="button">Export JSON</button>
+          <button class="btn ghost" id="importBtn" type="button">Import JSON</button>
+        </div>
+      </section>
+
+      <!-- Table view -->
+      <section class="card" aria-labelledby="tab-title">
+        <h2 id="tab-title">Table view</h2>
+        <div style="overflow:auto">
+          <table class="table" id="table" aria-describedby="tHint">
+            <thead>
+              <tr>
+                <th>Course</th>
+                <th>Assignment</th>
+                <th>Due</th>
+                <th>Priority</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div id="tHint" class="hint">Click a row to edit. Sort using the controls above.</div>
+      </section>
+
+      <!-- Help -->
+      <aside class="card" aria-labelledby="help-title">
+        <h2 id="help-title">Usage</h2>
+        <ul>
+          <li>Everything is saved locally in your browser (localStorage). No login.</li>
+          <li>Overdue items highlight automatically until marked Done.</li>
+          <li>Use Export/Import to move data between devices.</li>
+          <li>Search filters title, course, and notes.</li>
+          <li>Seed demo shows the UI if empty.</li>
+        </ul>
+      </aside>
+    </div>
+
+  <script>
+    // -------- Model --------
+    const KEY = 'assignments_v1';
+    /** @type {Array<{id:string,title:string,course:string,due:string,priority:number,status:string,notes:string,created:number,updated:number}>} */
+    let data = load();
+
+    let selectedId = null;
+
+    function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+    function todayISO(){ const d = new Date(); d.setHours(0,0,0,0); return d.toISOString().slice(0,10); }
+    function load(){
+      try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : []; }
+      catch { return []; }
+    }
+    function save(){ localStorage.setItem(KEY, JSON.stringify(data)); }
+
+    // -------- Elements --------
+    const el = {
+      form: document.getElementById('form'),
+      title: document.getElementById('title'),
+      course: document.getElementById('course'),
+      due: document.getElementById('due'),
+      priority: document.getElementById('priority'),
+      status: document.getElementById('status'),
+      notes: document.getElementById('notes'),
+      saveBtn: document.getElementById('saveBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      deleteBtn: document.getElementById('deleteBtn'),
+      q: document.getElementById('q'),
+      filterCourse: document.getElementById('filterCourse'),
+      filterStatus: document.getElementById('filterStatus'),
+      sort: document.getElementById('sort'),
+      list: document.getElementById('list'),
+      countAll: document.getElementById('countAll'),
+      countTodo: document.getElementById('countTodo'),
+      countDoing: document.getElementById('countDoing'),
+      countDone: document.getElementById('countDone'),
+      countOverdue: document.getElementById('countOverdue'),
+      progressBar: document.getElementById('progressBar'),
+      coursesDatalist: document.getElementById('courses'),
+      tableBody: document.querySelector('#table tbody'),
+      clearDoneBtn: document.getElementById('clearDoneBtn'),
+      exportBtn: document.getElementById('exportBtn'),
+      importBtn: document.getElementById('importBtn'),
+      importFile: document.getElementById('importFile'),
+      seedBtn: document.getElementById('seedBtn'),
+      live: document.getElementById('live'),
+    };
+
+    // Defaults
+    if (!el.due.value) el.due.value = todayISO();
+
+    // -------- Actions --------
+    el.form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const item = {
+        id: selectedId || uid(),
+        title: el.title.value.trim(),
+        course: el.course.value.trim(),
+        due: el.due.value,
+        priority: Number(el.priority.value),
+        status: el.status.value,
+        notes: el.notes.value.trim(),
+      };
+      if (!item.title || !item.course || !item.due) return;
+
+      const now = Date.now();
+      const idx = data.findIndex(x => x.id === item.id);
+      if (idx >= 0) {
+        data[idx] = { ...data[idx], ...item, updated: now };
+        announce('Updated');
+      } else {
+        data.push({ ...item, created: now, updated: now });
+        announce('Saved');
+      }
+      save();
+      selectedId = item.id;
+      render();
+      // After save, clear selection to prevent accidental overwrite
+      clearForm();
+    });
+
+    el.resetBtn.addEventListener('click', () => clearForm());
+    el.deleteBtn.addEventListener('click', () => {
+      if (!selectedId) return;
+      data = data.filter(x => x.id !== selectedId);
+      save();
+      announce('Deleted');
+      selectedId = null;
+      clearForm();
+      render();
+    });
+
+    el.q.addEventListener('input', render);
+    el.filterCourse.addEventListener('change', render);
+    el.filterStatus.addEventListener('change', render);
+    el.sort.addEventListener('change', render);
+
+    el.clearDoneBtn.addEventListener('click', () => {
+      const before = data.length;
+      data = data.filter(x => x.status !== 'done');
+      if (data.length !== before) { save(); announce('Cleared done'); render(); }
+    });
+
+    el.exportBtn.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'assignments.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      announce('Exported');
+    });
+
+    el.importBtn.addEventListener('click', () => el.importFile.click());
+    el.importFile.addEventListener('change', async () => {
+      const file = el.importFile.files[0];
+      if (!file) return;
+      const text = await file.text();
+      try {
+        const arr = JSON.parse(text);
+        if (!Array.isArray(arr)) throw new Error('Invalid');
+        // de-dup by id; if clash, keep newest "updated"
+        const map = new Map(data.map(x => [x.id, x]));
+        for (const x of arr) {
+          if (!x || !x.id) continue;
+          const prev = map.get(x.id);
+          if (!prev || (x.updated || 0) > (prev.updated || 0)) map.set(x.id, x);
+        }
+        data = [...map.values()];
+        save();
+        render();
+        announce('Imported');
+      } catch {
+        announce('Import failed');
+      } finally {
+        el.importFile.value = '';
+      }
+    });
+
+    el.seedBtn.addEventListener('click', () => {
+      if (data.length) return announce('Seed skipped');
+      const base = todayISO();
+      const d = (off)=> {
+        const t = new Date(base); t.setDate(t.getDate()+off); return t.toISOString().slice(0,10);
+      };
+      data = [
+        {id: uid(), title:'Syllabus Quiz', course:'PSYC 201', due:d(2), priority:1, status:'todo', notes:'On D2L', created:Date.now(), updated:Date.now()},
+        {id: uid(), title:'Lab 1: Kinematics', course:'PHYS 221', due:d(5), priority:2, status:'doing', notes:'Partner: Mia', created:Date.now(), updated:Date.now()},
+        {id: uid(), title:'Essay: Plato vs. Aristotle', course:'PHIL 201', due:d(-1), priority:2, status:'todo', notes:'1500 words', created:Date.now(), updated:Date.now()},
+        {id: uid(), title:'Problem Set 1', course:'MATH 265', due:d(1), priority:1, status:'done', notes:'Submit PDF', created:Date.now(), updated:Date.now()},
+      ];
+      save();
+      render();
+      announce('Seeded');
+    });
+
+    function clearForm(){
+      el.form.reset();
+      el.due.value = el.due.value || todayISO();
+      selectedId = null;
+      el.deleteBtn.disabled = true;
+    }
+
+    function announce(msg){ el.live.textContent = msg; }
+
+    // -------- Render --------
+    function render(){
+      // Filters
+      const q = el.q.value.trim().toLowerCase();
+      const fc = el.filterCourse.value;
+      const fs = el.filterStatus.value;
+
+      let items = data.slice();
+
+      if (q) {
+        items = items.filter(x =>
+          x.title.toLowerCase().includes(q) ||
+          x.course.toLowerCase().includes(q) ||
+          (x.notes||'').toLowerCase().includes(q)
+        );
+      }
+      if (fc) items = items.filter(x => x.course === fc);
+      if (fs) items = items.filter(x => x.status === fs);
+
+      const s = el.sort.value;
+      const cmp = {
+        dueAsc: (a,b)=> (a.due||'') < (b.due||'') ? -1 : (a.due||'') > (b.due||'') ? 1 : 0,
+        dueDesc: (a,b)=> (a.due||'') > (b.due||'') ? -1 : (a.due||'') < (b.due||'') ? 1 : 0,
+        prioDesc: (a,b)=> (b.priority - a.priority) || ((a.due||'')> (b.due||'') ? 1 : -1),
+        courseAsc: (a,b)=> a.course.localeCompare(b.course) || a.title.localeCompare(b.title),
+        titleAsc: (a,b)=> a.title.localeCompare(b.title),
+      }[s] || ((a,b)=>0);
+
+      items.sort(cmp);
+
+      // Courses filter list & datalist
+      const courses = [...new Set(data.map(x => x.course).filter(Boolean))].sort();
+      el.filterCourse.innerHTML = '<option value="">All courses</option>' + courses.map(c=>`<option value="${esc(c)}"${fc===c?' selected':''}>${esc(c)}</option>`).join('');
+      el.coursesDatalist.innerHTML = courses.map(c=>`<option value="${esc(c)}">`).join('');
+
+      // Counts and progress
+      const total = data.length;
+      const todo = data.filter(x=>x.status==='todo').length;
+      const doing = data.filter(x=>x.status==='doing').length;
+      const done = data.filter(x=>x.status==='done').length;
+      const over = data.filter(x=>isOverdue(x) && x.status!=='done').length;
+      el.countAll.textContent = `All: ${total}`;
+      el.countTodo.textContent = `Not started: ${todo}`;
+      el.countDoing.textContent = `In progress: ${doing}`;
+      el.countDone.textContent = `Done: ${done}`;
+      el.countOverdue.textContent = `Overdue: ${over}`;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      el.progressBar.style.width = pct + '%';
+
+      // List
+      el.list.innerHTML = '';
+      for (const x of items) el.list.appendChild(renderItem(x));
+
+      // Table
+      el.tableBody.innerHTML = items.map(trRow).join('');
+    }
+
+    function trRow(x){
+      const pr = ['Low','Med','High'][x.priority] || x.priority;
+      const dueTxt = x.due ? fmtDate(x.due) : '—';
+      const statusTxt = x.status==='done' ? '<span class="status-ok">Done</span>' :
+                        x.status==='doing' ? '<span class="status-warn">In progress</span>' :
+                        '<span class="k">Not started</span>';
+      return `
+        <tr data-id="${esc(x.id)}" class="${isOverdue(x)&&x.status!=='done'?'overdue':''}">
+          <td>${esc(x.course)}</td>
+          <td>${esc(x.title)}</td>
+          <td>${dueTxt}</td>
+          <td>${esc(pr)}</td>
+          <td>${statusTxt}</td>
+        </tr>
+      `;
+    }
+
+    function renderItem(x){
+      const li = document.createElement('div');
+      li.className = 'item' + (x.status==='done' ? ' done' : '') + (isOverdue(x) && x.status!=='done' ? ' overdue' : '');
+      li.setAttribute('role','listitem');
+      li.dataset.id = x.id;
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = x.status === 'done';
+      checkbox.title = 'Mark done';
+      checkbox.addEventListener('change', () => {
+        x.status = checkbox.checked ? 'done' : 'todo';
+        x.updated = Date.now();
+        save(); render();
+      });
+
+      const middle = document.createElement('div');
+      const title = document.createElement('div');
+      title.className = 'title';
+      title.textContent = x.title;
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.innerHTML = `
+        <span>${esc(x.course)}</span>
+        <span>${x.due ? (isOverdue(x) && x.status!=='done' ? `<span class="status-bad">Due ${fmtDate(x.due)}</span>` : `Due ${fmtDate(x.due)}`) : 'No date'}</span>
+        <span>Priority: ${['Low','Medium','High'][x.priority] ?? x.priority}</span>
+        <span>Status: ${x.status==='done' ? '<span class="status-ok">Done</span>' : x.status==='doing' ? '<span class="status-warn">In progress</span>' : '<span class="k">Not started</span>'}</span>
+      `;
+
+      middle.appendChild(title);
+      middle.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const edit = document.createElement('button');
+      edit.className = 'btn';
+      edit.textContent = 'Edit';
+      edit.addEventListener('click', ()=> loadIntoForm(x.id));
+      const del = document.createElement('button');
+      del.className = 'btn danger';
+      del.textContent = 'Delete';
+      del.addEventListener('click', ()=> {
+        data = data.filter(y => y.id !== x.id);
+        save(); render(); announce('Deleted');
+      });
+      actions.appendChild(edit); actions.appendChild(del);
+
+      li.appendChild(checkbox);
+      li.appendChild(middle);
+      li.appendChild(actions);
+      return li;
+    }
+
+    function loadIntoForm(id){
+      const x = data.find(y => y.id === id);
+      if (!x) return;
+      selectedId = id;
+      el.title.value = x.title;
+      el.course.value = x.course;
+      el.due.value = x.due || todayISO();
+      el.priority.value = String(x.priority ?? 1);
+      el.status.value = x.status || 'todo';
+      el.notes.value = x.notes || '';
+      el.deleteBtn.disabled = false;
+      el.title.focus();
+    }
+
+    document.querySelector('#table').addEventListener('click', (e) => {
+      const tr = e.target.closest('tr[data-id]');
+      if (!tr) return;
+      loadIntoForm(tr.dataset.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    function isOverdue(x){
+      if (!x.due) return false;
+      const today = new Date(); today.setHours(0,0,0,0);
+      const due = new Date(x.due + 'T00:00:00');
+      return due < today;
+    }
+
+    function fmtDate(iso){
+      try {
+        const d = new Date(iso + 'T00:00:00');
+        const now = new Date(); now.setHours(0,0,0,0);
+        const diff = Math.round((d - now) / 86400000);
+        const r = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+        const rel = diff === 0 ? 'today' : r.format(diff, 'day');
+        const abs = d.toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' });
+        return `${abs} (${rel})`;
+      } catch { return iso; }
+    }
+
+    function esc(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+    // Initial render
+    render();
+
+    // Keyboard: Enter on list focuses form
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        e.preventDefault(); el.q.focus();
+      }
+    });
+  </script>
+</body>
+</html>
